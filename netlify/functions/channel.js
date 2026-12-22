@@ -27,9 +27,42 @@ function tag(xml, name) {
 }
 
 async function fetchVideoDuration(videoId) {
+  // Try YouTube's public player metadata endpoint first. The RSS feed itself
+  // does not contain duration, and watch-page HTML can be served as consent or
+  // bot-check pages from serverless environments.
+  try {
+    const player = await fetch(`https://www.youtube.com/youtubei/v1/player? prettyPrint=false`.replace(' ', ''), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+        "x-youtube-client-name": "1",
+        "x-youtube-client-version": "2.20241201.00.00"
+      },
+      body: JSON.stringify({
+        videoId,
+        context: { client: {
+          clientName: "WEB",
+          clientVersion: "2.20241201.00.00",
+          hl: "ko",
+          gl: "KR"
+        } }
+      })
+    });
+    if (player.ok) {
+      const data = await player.json();
+      const seconds = Number(data?.videoDetails?.lengthSeconds || 0);
+      if (Number.isFinite(seconds) && seconds > 0) return seconds;
+    }
+  } catch (_) {}
+
+  // Fallback for environments where the player metadata endpoint is unavailable.
   try {
     const page = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
-      headers: { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36" }
+      headers: {
+        "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+        "accept-language": "ko-KR,ko;q=0.9,en;q=0.8"
+      }
     });
     if (!page.ok) return 0;
     const html = await page.text();
