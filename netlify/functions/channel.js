@@ -18,8 +18,16 @@ function decodeHtml(s="") {
   return s.replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">");
 }
 function tag(xml, name) {
-  const re = new RegExp(`<${name}(?:\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/${name}>`, "i");
-  const m = xml.match(re); return m ? decodeHtml(m[1].replace(/<[^>]+>/g,"").trim()) : "";
+  const re = new RegExp(
+    `<${name}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${name}>`,
+    "i"
+  );
+
+  const m = xml.match(re);
+
+  return m
+    ? decodeHtml(m[1].replace(/<[^>]+>/g, "").trim())
+    : "";
 }
 function parseFeed(xml, channelId, channelName, category) {
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(m => m[1]);
