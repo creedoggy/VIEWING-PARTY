@@ -1,8 +1,21 @@
+# Netlify 빌드 및 배포 설정
 [build]
+
+  # 웹사이트 파일이 위치한 폴더 (현재 저장소 최상위)
   publish = "."
+
+  # 서버리스 함수가 위치한 폴더
   functions = "netlify/functions"
 
+
+# 서버리스 함수 주소 연결 설정
 [[redirects]]
+
+  # 사용자가 접근하는 함수 주소
   from = "/.netlify/functions/*"
+
+  # 실제 함수가 처리하는 경로
   to = "/.netlify/functions/:splat"
+
+  # HTTP 리다이렉트 상태 코드 (200 = 내부적으로 연결)
   status = 200
