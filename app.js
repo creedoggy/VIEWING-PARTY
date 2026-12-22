@@ -56,7 +56,7 @@ function getVisible(){
  if(state.query) { const q=state.query.toLowerCase(); list=list.filter(v=>(v.title+" "+v.channel_name).toLowerCase().includes(q)); }
  return list;
 }
-function card(v){return `<article class="video-card" data-id="${escapeHtml(v.video_id)}"><div class="thumb-wrap"><img class="thumb" loading="lazy" src="${escapeHtml(v.thumbnail||`https://i.ytimg.com/vi/${v.video_id}/hqdefault.jpg`)}" alt=""><span class="duration">${duration(v.duration_sec)}</span>${v.is_short?'<span class="short-badge">SHORTS</span>':''}</div><div class="card-info"><div class="channel-avatar">${escapeHtml((v.channel_name||"야").slice(0,1))}</div><div class="card-text"><div class="card-title">${escapeHtml(v.title)}</div><div class="card-sub">${escapeHtml(v.channel_name)} · ${escapeHtml(v.category||"기타")} · ${dateText(v.published_at)}</div></div></div></article>`;}
+function card(v){return `<article class="video-card" data-id="${escapeHtml(v.video_id)}"><div class="thumb-wrap"><img class="thumb" loading="lazy" src="${escapeHtml(v.thumbnail||`https://i.ytimg.com/vi/${v.video_id}/hqdefault.jpg`)}" alt="">${Number(v.duration_sec)>0?`<span class="duration">${duration(v.duration_sec)}</span>`:""}${v.is_short?'<span class="short-badge">SHORTS</span>':''}</div><div class="card-info"><div class="channel-avatar">${escapeHtml((v.channel_name||"야").slice(0,1))}</div><div class="card-text"><div class="card-title">${escapeHtml(v.title)}</div><div class="card-sub">${escapeHtml(v.channel_name)} · ${escapeHtml(v.category||"기타")} · ${dateText(v.published_at)}</div></div></div></article>`;}
 function render(){
  const list=getVisible();
  $("videoGrid").innerHTML=list.map(card).join("");
@@ -95,7 +95,7 @@ function extractVideoId(input){
  }catch{}
  return "";
 }
-function addManualVideo(e){
+async function addManualVideo(e){
  e.preventDefault();
  const url=$("manualVideoUrl").value.trim(), title=$("manualVideoTitle").value.trim();
  const channelName=$("manualVideoChannel").value.trim()||"직접 등록";
@@ -106,7 +106,14 @@ function addManualVideo(e){
  if(state.videos.some(v=>v.video_id===videoId)){toast("이미 목록에 있는 영상입니다.");return;}
  const item={video_id:videoId,title,channel_id:`manual:${channelName}`,channel_name:channelName,category,published_at:"",added_at:new Date().toISOString(),duration_sec:0,is_short:false,thumbnail:`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,source:"manual"};
  const list=getManualVideos();list.unshift(item);saveManualVideos(list);
- state.videos=allVideos();$("manualVideoForm").reset();render();renderRegistered();toast("영상을 목록에 추가했습니다.");
+ state.videos=allVideos();$("manualVideoForm").reset();render();renderRegistered();toast("영상을 추가했습니다. 재생 시간을 확인하고 있어요.");
+ try{
+  const result=await api("",{action:"duration",video_id:videoId});
+  if(Number(result.duration_sec)>0){
+   const updated=getManualVideos().map(v=>v.video_id===videoId?{...v,duration_sec:Number(result.duration_sec),is_short:Number(result.duration_sec)<=60}:v);
+   saveManualVideos(updated);state.videos=allVideos();render();
+  } else { toast("영상은 추가됐지만 재생 시간을 가져오지 못했습니다."); }
+ }catch(_){toast("영상은 추가됐지만 재생 시간 조회에 실패했습니다.");}
 }
 
 async function api(url, body){
@@ -191,9 +198,26 @@ $("importChannelsFile").onchange=e=>importChannels(e.target.files?.[0]);
 $("manualVideoForm").onsubmit=addManualVideo;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeVideo();});
 let toastTimer;function toast(msg){const el=$("toast");el.textContent=msg;el.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),3000);}
+async function fillMissingManualDurations(){
+ const list=getManualVideos();
+ const missing=list.filter(v=>!Number(v.duration_sec));
+ if(!missing.length)return;
+ let changed=false;
+ for(let i=0;i<missing.length;i+=3){
+  const batch=missing.slice(i,i+3);
+  const results=await Promise.all(batch.map(async v=>{
+   try{return {video_id:v.video_id,duration_sec:Number((await api("",{action:"duration",video_id:v.video_id})).duration_sec)||0};}
+   catch{return {video_id:v.video_id,duration_sec:0};}
+  }));
+  for(const result of results){
+   if(result.duration_sec>0){const target=list.find(v=>v.video_id===result.video_id);if(target){target.duration_sec=result.duration_sec;target.is_short=result.duration_sec<=60;changed=true;}}
+  }
+ }
+ if(changed){saveManualVideos(list);state.videos=allVideos();render();}
+}
 async function init(){
  try{const res=await fetch("data/feed.json");const data=await res.json();state.channels=(data.channels||[]).map(ch=>({...ch,source:"seed"}));state.videos=allVideos();}
  catch(e){state.channels=[];state.videos=[];}
- render();await loadAllRegistered();
+ render();await loadAllRegistered();await fillMissingManualDurations();
 }
 init();
