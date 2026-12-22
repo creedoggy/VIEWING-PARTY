@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const state = { videos: [], channels: [], view: "home", filter: "all", query: "", current: null, recFilter: "all" };
 const STORAGE_CHANNELS = "bt_registered_channels_v2";
+const STORAGE_MANUAL_VIDEOS = "bt_manual_videos_v1";
 const readSet = key => { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); } };
 const favorites = readSet("bt_favorites"), history = readSet("bt_history");
 const saveSet = (key, set) => localStorage.setItem(key, JSON.stringify([...set]));
@@ -9,15 +10,21 @@ const saveRegistered = list => localStorage.setItem(STORAGE_CHANNELS, JSON.strin
 const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = n => { n = Number(n)||0; const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60; return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`; };
 const dateText = d => { if(!d) return ""; const date=new Date(d); return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("ko-KR",{year:"numeric",month:"short",day:"numeric"}); };
-function allVideos(){ return state.channels.flatMap(ch => (ch.videos||[]).map(v => ({...v,channel_id:v.channel_id||ch.channel_id,channel_name:v.channel_name||ch.channel_name||"YouTube 채널",category:v.category||ch.category||"기타"}))); }
+function getManualVideos(){ try { return JSON.parse(localStorage.getItem(STORAGE_MANUAL_VIDEOS)||"[]"); } catch { return []; } }
+function saveManualVideos(list){ localStorage.setItem(STORAGE_MANUAL_VIDEOS, JSON.stringify(list)); }
+function allVideos(){
+ const channelVideos = state.channels.flatMap(ch => (ch.videos||[]).map(v => ({...v,channel_id:v.channel_id||ch.channel_id,channel_name:v.channel_name||ch.channel_name||"YouTube 채널",category:v.category||ch.category||"기타"})));
+ const ids = new Set(channelVideos.map(v => v.video_id));
+ return [...channelVideos, ...getManualVideos().filter(v => !ids.has(v.video_id))];
+}
 function getVisible(){
  let list=[...state.videos];
  if(state.view==="favorites") list=list.filter(v=>favorites.has(v.channel_id));
  if(state.view==="history") list=list.filter(v=>history.has(v.video_id));
- if(state.view==="latest") list.sort((a,b)=>new Date(b.published_at)-new Date(a.published_at));
+ if(state.view==="latest") list.sort((a,b)=>new Date(b.published_at||b.added_at||0)-new Date(a.published_at||a.added_at||0));
  if(state.view==="category") list=list.filter(v=>v.category===state.category);
  if(state.filter==="baseball") list=list.filter(v=>v.category==="스포츠" || v.is_baseball);
- if(state.filter==="shorts") list=list.filter(v=>v.is_short || (v.duration_sec||0)<=60);
+ if(state.filter==="shorts") list=list.filter(v=>v.is_short || (Number(v.duration_sec)>0 && Number(v.duration_sec)<=60));
  if(state.query) { const q=state.query.toLowerCase(); list=list.filter(v=>(v.title+" "+v.channel_name).toLowerCase().includes(q)); }
  return list;
 }
@@ -40,7 +47,40 @@ function renderRegistered(){
  $("registeredChannels").innerHTML=list.map(ch=>`<div class="registered-channel"><div class="channel-avatar">${escapeHtml((ch.name||"채").slice(0,1))}</div><div class="registered-channel-info"><strong>${escapeHtml(ch.name)}</strong><small>${escapeHtml(ch.category)} · ${escapeHtml(ch.channel_id)}</small></div><button data-refresh="${escapeHtml(ch.channel_id)}">갱신</button><button class="remove" data-remove="${escapeHtml(ch.channel_id)}">삭제</button></div>`).join("") || '<div class="manager-empty">아직 등록된 채널이 없습니다. 위에 채널 주소를 붙여넣어 추가해 보세요.</div>';
  $("registeredChannels").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{saveRegistered(getRegistered().filter(ch=>ch.channel_id!==b.dataset.remove));loadAllRegistered();});
  $("registeredChannels").querySelectorAll("[data-refresh]").forEach(b=>b.onclick=()=>refreshOne(b.dataset.refresh));
+ const manual=getManualVideos();
+ $("manualVideoCount").textContent=`${manual.length}개`;
+ $("manualVideos").innerHTML=manual.map(v=>`<div class="registered-channel"><div class="channel-avatar">▶</div><div class="registered-channel-info"><strong>${escapeHtml(v.title)}</strong><small>${escapeHtml(v.channel_name)} · ${escapeHtml(v.video_id)}</small></div><button class="remove" data-delete-video="${escapeHtml(v.video_id)}">삭제</button></div>`).join("") || '<div class="manager-empty">직접 등록한 영상이 없습니다.</div>';
+ $("manualVideos").querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=()=>{saveManualVideos(getManualVideos().filter(v=>v.video_id!==b.dataset.deleteVideo));state.videos=allVideos();render();renderRegistered();toast("직접 등록한 영상을 삭제했습니다.");});
 }
+
+function extractVideoId(input){
+ const raw=input.trim();
+ if(/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+ try{
+  const u=new URL(raw); const host=u.hostname.replace(/^www\./,"");
+  if(host==="youtu.be") return u.pathname.split("/").filter(Boolean)[0]||"";
+  if(["youtube.com","m.youtube.com","music.youtube.com","youtube-nocookie.com"].includes(host)){
+   const v=u.searchParams.get("v"); if(v) return v;
+   const parts=u.pathname.split("/").filter(Boolean);
+   if(["shorts","embed","live","v"].includes(parts[0])) return parts[1]||"";
+  }
+ }catch{}
+ return "";
+}
+function addManualVideo(e){
+ e.preventDefault();
+ const url=$("manualVideoUrl").value.trim(), title=$("manualVideoTitle").value.trim();
+ const channelName=$("manualVideoChannel").value.trim()||"직접 등록";
+ const category=$("manualVideoCategory").value;
+ const videoId=extractVideoId(url);
+ if(!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId)){toast("올바른 YouTube 영상 주소를 입력해 주세요.");return;}
+ if(!title){toast("영상 제목을 입력해 주세요.");$("manualVideoTitle").focus();return;}
+ if(state.videos.some(v=>v.video_id===videoId)){toast("이미 목록에 있는 영상입니다.");return;}
+ const item={video_id:videoId,title,channel_id:`manual:${channelName}`,channel_name:channelName,category,published_at:"",added_at:new Date().toISOString(),duration_sec:0,is_short:false,thumbnail:`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,source:"manual"};
+ const list=getManualVideos();list.unshift(item);saveManualVideos(list);
+ state.videos=allVideos();$("manualVideoForm").reset();render();renderRegistered();toast("영상을 목록에 추가했습니다.");
+}
+
 async function api(url, body){
  const res=await fetch("/.netlify/functions/channel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
  const data=await res.json().catch(()=>({error:"서버 응답을 읽을 수 없습니다."}));
@@ -104,6 +144,7 @@ $("refreshBtn").onclick=async()=>{await loadAllRegistered();toast("영상 목록
 $("homeBrand").onclick=e=>{e.preventDefault();state.view="home";state.filter="all";state.query="";$("searchInput").value="";render();};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
 $("channelForm").onsubmit=addChannel;
+$("manualVideoForm").onsubmit=addManualVideo;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeVideo();});
 let toastTimer;function toast(msg){const el=$("toast");el.textContent=msg;el.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),3000);}
 async function init(){

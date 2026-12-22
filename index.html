@@ -48,6 +48,21 @@
         <div class="channel-input-row"><input id="channelUrl" type="url" placeholder="https://www.youtube.com/@kexp" required><select id="channelCategory"><option>음악</option><option>스포츠</option><option>게임</option><option>과학</option><option>역사</option><option>예능</option><option>뉴스</option><option>기타</option></select><button type="submit" id="addChannelBtn">채널 추가</button></div>
         <p class="form-hint">채널의 @핸들이나 /channel/ 주소를 몰라도 채널 URL만 있으면 됩니다.</p>
       </form>
+      <form id="manualVideoForm" class="channel-form manual-video-form">
+        <div class="manual-form-heading"><h2>영상 직접 등록</h2><span>RSS에 없는 오래된 영상도 추가할 수 있어요.</span></div>
+        <label for="manualVideoUrl">YouTube 영상 주소</label>
+        <input class="manual-field" id="manualVideoUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." required>
+        <label for="manualVideoTitle">영상 제목</label>
+        <input class="manual-field" id="manualVideoTitle" type="text" placeholder="영상 제목을 입력해 주세요" maxlength="180" required>
+        <div class="manual-details-row">
+          <div><label for="manualVideoChannel">채널명</label><input class="manual-field" id="manualVideoChannel" type="text" placeholder="채널명 (선택)"></div>
+          <div><label for="manualVideoCategory">분야</label><select class="manual-field" id="manualVideoCategory"><option>음악</option><option>스포츠</option><option>게임</option><option>과학</option><option>역사</option><option>예능</option><option>뉴스</option><option selected>기타</option></select></div>
+          <button type="submit" class="manual-add-btn">영상 추가</button>
+        </div>
+        <p class="form-hint">영상 주소와 제목을 입력하면 썸네일을 자동으로 가져옵니다. 제목과 채널명은 직접 입력합니다.</p>
+      </form>
+      <div class="registered-head"><strong>직접 등록한 영상</strong><span id="manualVideoCount">0개</span></div>
+      <div id="manualVideos" class="registered-channels"></div>
       <div class="registered-head"><strong>등록된 채널</strong><span id="channelCount"></span></div>
       <div id="registeredChannels" class="registered-channels"></div>
     </section>
