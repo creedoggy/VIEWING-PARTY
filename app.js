@@ -7,6 +7,34 @@ const favorites = readSet("bt_favorites"), history = readSet("bt_history");
 const saveSet = (key, set) => localStorage.setItem(key, JSON.stringify([...set]));
 const getRegistered = () => { try { return JSON.parse(localStorage.getItem(STORAGE_CHANNELS)||"[]"); } catch { return []; } };
 const saveRegistered = list => localStorage.setItem(STORAGE_CHANNELS, JSON.stringify(list));
+
+function exportChannels(){
+ const channels=getRegistered().map(ch=>({channel_id:ch.channel_id,name:ch.name||ch.channel_id,category:ch.category||"기타"}));
+ if(!channels.length){toast("내보낼 채널이 없습니다.");return;}
+ const payload={app:"BaseballTube",type:"channel-list",version:1,exported_at:new Date().toISOString(),channels};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");
+ a.href=url;a.download=`baseballtube-channels-${new Date().toISOString().slice(0,10)}.json`;
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ toast(`${channels.length}개 채널 목록을 내보냈습니다.`);
+}
+async function importChannels(file){
+ if(!file)return;
+ try{
+  if(file.size>1024*1024)throw new Error("파일 크기가 너무 큽니다.");
+  const data=JSON.parse(await file.text());
+  if(data?.type!=="channel-list"||!Array.isArray(data.channels))throw new Error("BaseballTube 채널 목록 파일이 아닙니다.");
+  const valid=data.channels.filter(ch=>ch&&/^UC[\w-]{22}$/.test(String(ch.channel_id||""))).map(ch=>({channel_id:String(ch.channel_id),name:String(ch.name||ch.channel_id).slice(0,150),category:["음악","스포츠","게임","과학","역사","예능","뉴스","기타"].includes(ch.category)?ch.category:"기타",source:"registered"}));
+  if(!valid.length)throw new Error("가져올 수 있는 유효한 채널이 없습니다.");
+  const current=getRegistered(),known=new Set(current.map(ch=>ch.channel_id));
+  const added=valid.filter(ch=>!known.has(ch.channel_id));
+  if(!added.length){toast("가져올 새 채널이 없습니다. 이미 모두 등록되어 있어요.");return;}
+  saveRegistered([...current,...added]);
+  toast(`${added.length}개 채널을 가져왔습니다. 영상을 불러옵니다.`);
+  await loadAllRegistered();
+ }catch(err){toast(`가져오기에 실패했습니다: ${err.message}`);}
+ finally{$("importChannelsFile").value="";}
+}
 const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = n => { n = Number(n)||0; const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60; return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`; };
 const dateText = d => { if(!d) return ""; const date=new Date(d); return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("ko-KR",{year:"numeric",month:"short",day:"numeric"}); };
@@ -112,10 +140,23 @@ async function refreshOne(id){toast("채널 영상을 갱신하고 있어요.");
 function openVideo(v){
  if(!v)return;state.current=v;state.recFilter="all";history.delete(v.video_id);history.add(v.video_id);saveSet("bt_history",history);
  $("watchTitle").textContent=v.title;$("watchSubline").textContent=`${v.channel_name} · ${dateText(v.published_at)}`;
- $("player").innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.video_id)}?autoplay=1&playsinline=1" title="${escapeHtml(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+ $("player").innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.video_id)}?autoplay=1&playsinline=1" title="${escapeHtml(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="player-fullscreen-btn" id="playerFullscreenBtn" type="button" title="전체 화면" aria-label="전체 화면">⛶</button>`;
+ $("playerFullscreenBtn").onclick=togglePlayerFullscreen;
  $("openYoutube").href=`https://www.youtube.com/watch?v=${encodeURIComponent(v.video_id)}`;$("watchFavorite").textContent=favorites.has(v.channel_id)?"★":"☆";
  $("watchOverlay").classList.remove("hidden");renderRecommendations();render();
 }
+async function togglePlayerFullscreen(){
+ const player=$("player");
+ try{
+  if(document.fullscreenElement){await document.exitFullscreen();}
+  else if(player.requestFullscreen){await player.requestFullscreen();}
+  else toast("이 브라우저에서는 전체 화면을 지원하지 않습니다.");
+ }catch(err){toast("전체 화면 전환을 완료하지 못했습니다.");}
+}
+document.addEventListener("fullscreenchange",()=>{
+ const btn=$("playerFullscreenBtn");
+ if(btn){const active=document.fullscreenElement===$("player");btn.textContent=active?"⤢":"⛶";btn.title=active?"전체 화면 해제":"전체 화면";btn.setAttribute("aria-label",btn.title);}
+});
 function closeVideo(){$("player").innerHTML="";$("watchOverlay").classList.add("hidden");state.current=null;}
 function recommendations(){
  const cur=state.current;if(!cur)return [];
@@ -144,6 +185,9 @@ $("refreshBtn").onclick=async()=>{await loadAllRegistered();toast("영상 목록
 $("homeBrand").onclick=e=>{e.preventDefault();state.view="home";state.filter="all";state.query="";$("searchInput").value="";render();};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
 $("channelForm").onsubmit=addChannel;
+$("exportChannelsBtn").onclick=exportChannels;
+$("importChannelsBtn").onclick=()=>$("importChannelsFile").click();
+$("importChannelsFile").onchange=e=>importChannels(e.target.files?.[0]);
 $("manualVideoForm").onsubmit=addManualVideo;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeVideo();});
 let toastTimer;function toast(msg){const el=$("toast");el.textContent=msg;el.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),3000);}

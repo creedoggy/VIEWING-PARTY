@@ -18,3 +18,19 @@ button,input{font:inherit}button,a{color:inherit}button{cursor:pointer}
 
 .manual-video-form{margin-top:16px}.manual-form-heading{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}.manual-form-heading h2{font-size:17px;margin:0}.manual-form-heading span{font-size:12px;color:var(--muted)}.manual-video-form label{display:block;margin:12px 0 7px;font-size:13px}.manual-field{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:8px;background:#101114;color:var(--text);outline:none}.manual-field:focus{border-color:#777}.manual-details-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,150px) auto;align-items:end;gap:10px;margin-top:2px}.manual-details-row>div{min-width:0}.manual-details-row label{margin-top:12px}.manual-add-btn{padding:11px 18px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:white;font-weight:700;white-space:nowrap}.manual-video-form .form-hint{margin-top:12px}.registered-channel button.remove{color:#ff8d8d}
 @media(max-width:560px){.manual-form-heading{display:block}.manual-form-heading span{display:block;margin-top:3px}.manual-details-row{grid-template-columns:1fr 1fr}.manual-add-btn{grid-column:1/-1;width:100%}}
+
+/* Player fullscreen control */
+.player{position:relative}
+.player-fullscreen-btn{position:absolute;right:12px;top:12px;z-index:4;width:42px;height:38px;border:1px solid #ffffff55;border-radius:8px;background:#090a0dcc;color:#fff;font-size:25px;line-height:1;opacity:.9}
+.player-fullscreen-btn:hover{background:#30333a}
+.player:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;background:#000}
+.player:fullscreen iframe{position:absolute;inset:0;width:100%;height:100%}
+.player:fullscreen .player-fullscreen-btn{position:fixed;right:18px;top:18px}
+.channel-share-bar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 16px;padding:16px 19px;border:1px solid var(--line);border-radius:12px;background:#17191e}
+.channel-share-bar strong{display:block;font-size:14px}
+.channel-share-bar p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.channel-share-actions{display:flex;gap:8px;flex-shrink:0}
+.channel-share-actions button{padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:#292c33;color:var(--text);font-weight:650}
+.channel-share-actions button:first-child{background:var(--accent);border-color:var(--accent)}
+.channel-share-actions button:hover{filter:brightness(1.12)}
+@media(max-width:560px){.channel-share-bar{align-items:stretch;flex-direction:column}.channel-share-actions button{flex:1}}

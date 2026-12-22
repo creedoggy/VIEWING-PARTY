@@ -43,6 +43,14 @@
     </section>
     <section class="channel-manager hidden" id="channelManager">
       <div class="manager-head"><div><h1>채널 관리</h1><p>유튜브 채널 주소를 붙여넣으면 채널 정보를 자동으로 찾아 등록합니다.</p></div></div>
+      <div class="channel-share-bar">
+        <div><strong>채널 목록 공유</strong><p>등록한 채널과 분야 설정만 파일로 공유합니다. 즐겨찾기와 시청 기록은 포함되지 않습니다.</p></div>
+        <div class="channel-share-actions">
+          <button type="button" id="exportChannelsBtn">목록 내보내기</button>
+          <button type="button" id="importChannelsBtn">목록 가져오기</button>
+          <input type="file" id="importChannelsFile" accept=".json,application/json" hidden>
+        </div>
+      </div>
       <form id="channelForm" class="channel-form">
         <label for="channelUrl">YouTube 채널 주소</label>
         <div class="channel-input-row"><input id="channelUrl" type="url" placeholder="https://www.youtube.com/@kexp" required><select id="channelCategory"><option>음악</option><option>스포츠</option><option>게임</option><option>과학</option><option>역사</option><option>예능</option><option>뉴스</option><option>기타</option></select><button type="submit" id="addChannelBtn">채널 추가</button></div>
