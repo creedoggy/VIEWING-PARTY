@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <title>BaseballTube Local</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn mobile-menu" id="menuBtn" aria-label="메뉴">☰</button>
+    <a class="brand" href="#" id="homeBrand"><span class="brand-mark">B</span><span>Baseball<span class="brand-accent">Tube</span></span><small>LOCAL</small></a>
+    <form class="search" id="searchForm">
+      <input id="searchInput" type="search" placeholder="영상 검색" autocomplete="off">
+      <button aria-label="검색">⌕</button>
+    </form>
+    <button class="icon-btn" id="refreshBtn" title="목록 새로고침">⟳</button>
+  </header>
+
+  <aside class="sidebar" id="sidebar">
+    <nav>
+      <button class="nav-item active" data-view="home">⌂ <span>홈</span></button>
+      <button class="nav-item" data-view="latest">◷ <span>최신 영상</span></button>
+      <button class="nav-item" data-view="favorites">☆ <span>즐겨찾기</span></button>
+      <button class="nav-item" data-view="history">◴ <span>시청 기록</span></button>
+      <button class="nav-item" data-view="channels">▤ <span>채널 관리</span></button>
+    </nav>
+    <div class="side-divider"></div>
+    <p class="side-heading">라이브러리</p>
+    <p class="side-note">채널별 영상은 데이터 파일에 등록된 채널을 기준으로 표시됩니다.</p>
+    <div class="side-footer">BaseballTube Local<br><span>내 컴퓨터에서 실행 중</span></div>
+  </aside>
+
+  <main class="main">
+    <section class="toolbar">
+      <div class="chips" id="filters">
+        <button class="chip selected" data-filter="all">전체</button>
+        <button class="chip" data-filter="baseball">야구</button>
+        <button class="chip" data-filter="shorts">쇼츠</button>
+      </div>
+      <span class="result-count" id="resultCount"></span>
+    </section>
+    <section class="channel-manager hidden" id="channelManager">
+      <div class="manager-head"><div><h1>채널 관리</h1><p>유튜브 채널 주소를 붙여넣으면 채널 정보를 자동으로 찾아 등록합니다.</p></div></div>
+      <form id="channelForm" class="channel-form">
+        <label for="channelUrl">YouTube 채널 주소</label>
+        <div class="channel-input-row"><input id="channelUrl" type="url" placeholder="https://www.youtube.com/@kexp" required><select id="channelCategory"><option>음악</option><option>스포츠</option><option>게임</option><option>과학</option><option>역사</option><option>예능</option><option>뉴스</option><option>기타</option></select><button type="submit" id="addChannelBtn">채널 추가</button></div>
+        <p class="form-hint">채널의 @핸들이나 /channel/ 주소를 몰라도 채널 URL만 있으면 됩니다.</p>
+      </form>
+      <div class="registered-head"><strong>등록된 채널</strong><span id="channelCount"></span></div>
+      <div id="registeredChannels" class="registered-channels"></div>
+    </section>
+    <section class="video-grid" id="videoGrid"></section>
+    <div class="empty hidden" id="emptyState">표시할 영상이 없습니다.</div>
+  </main>
+
+  <div class="watch-overlay hidden" id="watchOverlay">
+    <section class="watch-dialog">
+      <header class="watch-header">
+        <button class="icon-btn" id="closeWatch" aria-label="닫기">←</button>
+        <strong>영상 보기</strong>
+        <button class="icon-btn" id="watchFavorite" title="채널 즐겨찾기">☆</button>
+      </header>
+      <div class="watch-layout">
+        <div class="watch-main">
+          <div class="player" id="player"></div>
+          <div class="watch-meta">
+            <h1 id="watchTitle"></h1>
+            <div class="watch-subline" id="watchSubline"></div>
+            <div class="watch-actions">
+              <button class="action-btn" id="copyLink">링크 복사</button>
+              <a class="action-btn" id="openYoutube" target="_blank" rel="noopener">YouTube에서 열기 ↗</a>
+            </div>
+          </div>
+        </div>
+        <aside class="recommendations">
+          <div class="recommend-head"><strong>다음 영상</strong><div class="chips small" id="recommendFilters"></div></div>
+          <div id="recommendList"></div>
+        </aside>
+      </div>
+    </section>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
