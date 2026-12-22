@@ -22,12 +22,8 @@ function tag(xml, name) {
     `<${name}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${name}>`,
     "i"
   );
-
   const m = xml.match(re);
-
-  return m
-    ? decodeHtml(m[1].replace(/<[^>]+>/g, "").trim())
-    : "";
+  return m ? decodeHtml(m[1].replace(/<[^>]+>/g, "").trim()) : "";
 }
 function parseFeed(xml, channelId, channelName, category) {
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(m => m[1]);
