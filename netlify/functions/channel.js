@@ -25,6 +25,38 @@ function tag(xml, name) {
   const m = xml.match(re);
   return m ? decodeHtml(m[1].replace(/<[^>]+>/g, "").trim()) : "";
 }
+
+async function fetchVideoDuration(videoId) {
+  try {
+    const page = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
+      headers: { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36" }
+    });
+    if (!page.ok) return 0;
+    const html = await page.text();
+    const patterns = [
+      /"lengthSeconds"\s*:\s*"(\d+)"/,
+      /"approxDurationMs"\s*:\s*"(\d+)"/
+    ];
+    for (let i = 0; i < patterns.length; i++) {
+      const match = html.match(patterns[i]);
+      if (match) return i === 0 ? Number(match[1]) : Math.round(Number(match[1]) / 1000);
+    }
+  } catch (_) {}
+  return 0;
+}
+async function addDurations(videos) {
+  // YouTube RSS does not include runtime, so retrieve it from each public watch page.
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(4, videos.length) }, async () => {
+    while (cursor < videos.length) {
+      const index = cursor++;
+      videos[index].duration_sec = await fetchVideoDuration(videos[index].video_id);
+    }
+  });
+  await Promise.all(workers);
+  return videos;
+}
+
 function parseFeed(xml, channelId, channelName, category) {
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(m => m[1]);
   const videos = entries.map(entry => {
@@ -64,8 +96,14 @@ exports.handler = async (event) => {
       const xml = await rss.text();
       if (!channelName) channelName = tag(xml, "title") || channelId;
       const category = String(body.category || "기타");
-      const videos = parseFeed(xml, channelId, channelName, category);
+      const videos = await addDurations(parseFeed(xml, channelId, channelName, category));
       return response(200, { channel: { channel_id: channelId, name: channelName, category, source: "registered", videos } });
+    }
+    if (body.action === "duration") {
+      const videoId = String(body.video_id || "");
+      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return response(400, { error: "유효하지 않은 영상 ID입니다." });
+      const duration_sec = await fetchVideoDuration(videoId);
+      return response(200, { video_id: videoId, duration_sec });
     }
     if (body.action === "feed") {
       const channelId = String(body.channel_id || "");
@@ -75,7 +113,7 @@ exports.handler = async (event) => {
       const xml = await rss.text();
       const name = tag(xml, "title") || channelId;
       const category = String(body.category || "기타");
-      return response(200, { channel: { channel_id: channelId, name, category, source: "registered", videos: parseFeed(xml, channelId, name, category) } });
+      return response(200, { channel: { channel_id: channelId, name, category, source: "registered", videos: await addDurations(parseFeed(xml, channelId, name, category)) } });
     }
     return response(400, { error: "알 수 없는 작업입니다." });
   } catch (err) {
